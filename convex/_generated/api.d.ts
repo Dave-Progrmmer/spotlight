@@ -1,0 +1,57 @@
+/* eslint-disable */
+/**
+ * Generated `api` utility.
+ *
+ * THIS CODE IS AUTOMATICALLY GENERATED.
+ *
+ * To regenerate, run `npx convex dev`.
+ * @module
+ */
+
+import type * as bookmarks from "../bookmarks.js";
+import type * as chat from "../chat.js";
+import type * as comments from "../comments.js";
+import type * as follows from "../follows.js";
+import type * as http from "../http.js";
+import type * as messages from "../messages.js";
+import type * as notifications from "../notifications.js";
+import type * as posts from "../posts.js";
+import type * as users from "../users.js";
+
+import type {
+  ApiFromModules,
+  FilterApi,
+  FunctionReference,
+} from "convex/server";
+
+/**
+ * A utility for referencing Convex functions in your app's API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = api.myModule.myFunction;
+ * ```
+ */
+declare const fullApi: ApiFromModules<{
+  bookmarks: typeof bookmarks;
+  chat: typeof chat;
+  comments: typeof comments;
+  follows: typeof follows;
+  http: typeof http;
+  messages: typeof messages;
+  notifications: typeof notifications;
+  posts: typeof posts;
+  users: typeof users;
+}>;
+declare const fullApiWithMounts: typeof fullApi;
+
+export declare const api: FilterApi<
+  typeof fullApiWithMounts,
+  FunctionReference<any, "public">
+>;
+export declare const internal: FilterApi<
+  typeof fullApiWithMounts,
+  FunctionReference<any, "internal">
+>;
+
+export declare const components: {};

@@ -1,35 +1,82 @@
-import { Tabs } from 'expo-router';
-import React from 'react';
-
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
+import { View, Text } from 'react-native'
+import React from 'react'
+import { Tabs } from 'expo-router'
+import { Ionicons } from '@expo/vector-icons';
+import { COLORS } from '@/constants/theme';
+const TabLayout = () => {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
+        tabBarShowLabel: false,
         headerShown: false,
-        tabBarButton: HapticTab,
-      }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
-        }}
-      />
+        tabBarActiveTintColor: COLORS.primary,
+        tabBarInactiveTintColor: COLORS.grey,
+        tabBarStyle: {
+            backgroundColor: "black",
+            borderTopWidth: 0,
+            position: "absolute",
+            elevation: 0,
+            height: 40,
+            paddingBottom: 8,
+          },
+      }}
+    >
+        <Tabs.Screen
+          name="index"
+          options={{
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="home" color={color} size={size} />
+            ),
+            tabBarLabel: 'Home',
+          }}
+        />
+        <Tabs.Screen
+          name="profile"
+          options={{
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="person" color={color} size={size} />
+            ),
+            tabBarLabel: 'Profile',
+          }}
+        />
+        <Tabs.Screen
+          name="create"
+          options={{
+            tabBarIcon: ({ size }) => (
+              <Ionicons name="add-circle" color={COLORS.primary} size={size} />
+            ),
+            tabBarLabel: 'Create',
+          }}
+        />
+        <Tabs.Screen
+          name="bookmark"
+          options={{
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="bookmark" color={color} size={size} />
+            ),
+            tabBarLabel: 'Bookmark',
+          }}
+        />
+        <Tabs.Screen
+          name="notifications"
+          options={{
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="notifications" color={color} size={size} />
+            ),
+            tabBarLabel: 'Notifications',
+          }}
+        />
+        <Tabs.Screen
+          name="messages"
+          options={{
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="paper-plane" color={color} size={size} />
+            ),
+            tabBarLabel: 'Messages',
+          }}
+        />
     </Tabs>
-  );
+  )
 }
+
+export default TabLayout
