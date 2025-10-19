@@ -48,10 +48,65 @@ export default function CommentsModal({ onClose, postId, visible }: CommentsModa
 
   return (
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={[styles.modalContainer, { paddingBottom: insets.bottom }]}
-      >
+      {Platform.OS === "ios" ? (
+        <KeyboardAvoidingView
+          behavior="padding"
+          keyboardVerticalOffset={0}
+          style={[styles.modalContainer, { paddingBottom: insets.bottom }]}
+        >
+          {/* Header */}
+          <View style={styles.modalHeader}>
+            <TouchableOpacity onPress={onClose}>
+              <Ionicons name="close" size={24} color={COLORS.white} />
+            </TouchableOpacity>
+            <Text style={styles.modalTitle}>Comments</Text>
+            <View style={{ width: 24 }} />
+          </View>
+
+          {/* Comments List */}
+          {comments === undefined ? (
+            <Loader />
+          ) : (
+            <FlatList
+              data={comments}
+              keyExtractor={(item) => item._id}
+              renderItem={({ item }) => <Comment comment={item} />}
+              contentContainerStyle={styles.commentsList}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+            />
+          )}
+
+          {/* Comment Input */}
+          <View
+            style={[
+              styles.commentInput,
+              {
+                marginBottom: insets.bottom || 10,
+              },
+            ]}
+          >
+            <TextInput
+              style={styles.input}
+              placeholder="Add a comment..."
+              placeholderTextColor={COLORS.grey}
+              value={newComment}
+              onChangeText={setNewComment}
+              multiline
+              blurOnSubmit
+              returnKeyType="send"
+            />
+
+            <TouchableOpacity onPress={handleAddComment} disabled={!newComment.trim()}>
+              <Text style={[styles.postButton, !newComment.trim() && styles.postButtonDisabled]}>
+                Post
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      ) : (
+        <View style={styles.modalContainer}>
         {/* Header */}
         <View style={styles.modalHeader}>
           <TouchableOpacity onPress={onClose}>
@@ -71,16 +126,13 @@ export default function CommentsModal({ onClose, postId, visible }: CommentsModa
             renderItem={({ item }) => <Comment comment={item} />}
             contentContainerStyle={styles.commentsList}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
           />
         )}
 
         {/* Comment Input */}
-        <View
-          style={[
-            styles.commentInput,
-            { marginBottom: insets.bottom || 10 }, // keeps input above Android navbar
-          ]}
-        >
+        <View style={styles.commentInput}>
           <TextInput
             style={styles.input}
             placeholder="Add a comment..."
@@ -88,6 +140,8 @@ export default function CommentsModal({ onClose, postId, visible }: CommentsModa
             value={newComment}
             onChangeText={setNewComment}
             multiline
+            blurOnSubmit
+            returnKeyType="send"
           />
 
           <TouchableOpacity onPress={handleAddComment} disabled={!newComment.trim()}>
@@ -96,7 +150,8 @@ export default function CommentsModal({ onClose, postId, visible }: CommentsModa
             </Text>
           </TouchableOpacity>
         </View>
-      </KeyboardAvoidingView>
+        </View>
+      )}
     </Modal>
   );
 }

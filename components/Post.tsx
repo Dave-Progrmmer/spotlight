@@ -2,15 +2,15 @@ import { COLORS } from "@/constants/theme";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { styles } from "@/styles/feed.styles";
+import { useUser } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery } from "convex/react";
+import { formatDistanceToNow } from "date-fns";
 import { Image } from "expo-image";
 import { Link } from "expo-router";
-import { useState } from "react";
-import { View, Text, TouchableOpacity } from "react-native";
+import { useRef, useState } from "react";
+import { Alert, Pressable, Text, TouchableOpacity, View } from "react-native";
 import CommentsModal from "./CommentsModal";
-import { formatDistanceToNow } from "date-fns";
-import { useUser } from "@clerk/clerk-expo";
 
 type PostProps = {
   post: {
@@ -35,6 +35,7 @@ export default function Post({ post }: PostProps) {
   const [isBookmarked, setIsBookmarked] = useState(post.isBookmarked);
 
   const [showComments, setShowComments] = useState(false);
+  const lastTapRef = useRef<number>(0);
 
   const { user } = useUser();
 
@@ -58,12 +59,35 @@ export default function Post({ post }: PostProps) {
     setIsBookmarked(newIsBookmarked);
   };
 
-  const handleDelete = async () => {
-    try {
-      await deletePost({ postId: post._id });
-    } catch (error) {
-      console.error("Error deleting post:", error);
+  const handleDoubleTap = () => {
+    const now = Date.now();
+    if (now - lastTapRef.current < 300) {
+      if (!isLiked) {
+        handleLike();
+      }
     }
+    lastTapRef.current = now;
+  };
+
+  const handleDelete = () => {
+    Alert.alert(
+      "Delete post",
+      "Are you sure you want to delete this post?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deletePost({ postId: post._id });
+            } catch (error) {
+              console.error("Error deleting post:", error);
+            }
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -100,14 +124,16 @@ export default function Post({ post }: PostProps) {
         )}
       </View>
 
-      {/* IMAGE */}
-      <Image
-        source={post.imageUrl}
-        style={styles.postImage}
-        contentFit="cover"
-        transition={200}
-        cachePolicy="memory-disk"
-      />
+      {/* MEDIA (double-tap to like) */}
+      <Pressable onPress={handleDoubleTap}>
+        <Image
+          source={post.imageUrl}
+          style={styles.postImage}
+          contentFit="cover"
+          transition={200}
+          cachePolicy="memory-disk"
+        />
+      </Pressable>
 
       {/* POST ACTIONS */}
       <View style={styles.postActions}>

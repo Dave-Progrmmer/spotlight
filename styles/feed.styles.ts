@@ -107,20 +107,18 @@ export const styles = StyleSheet.create({
     marginBottom: 6,
   },
   captionContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
+    flexDirection: "column",
+    gap: 2,
     marginBottom: 6,
   },
   captionUsername: {
     fontSize: 14,
     fontWeight: "600",
     color: COLORS.white,
-    marginRight: 6,
   },
   captionText: {
     fontSize: 14,
     color: COLORS.white,
-    flex: 1,
   },
   commentsText: {
     fontSize: 14,

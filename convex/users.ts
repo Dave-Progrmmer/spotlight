@@ -34,6 +34,15 @@ export const createUser = mutation({
   },
 });
 
+// ✅ Update push token
+export const updatePushToken = mutation({
+  args: { pushToken: v.string() },
+  handler: async (ctx, args) => {
+    const currentUser = await getAuthenticatedUser(ctx);
+    await ctx.db.patch(currentUser._id, { pushToken: args.pushToken });
+  },
+});
+
 // Get user by Clerk ID
 export const getUserByClerkId = query({
   args: { clerkId: v.string() },
@@ -132,6 +141,13 @@ export const toggleFollow = mutation({
         senderId: currentUser._id,
         type: "follow",
       });
+
+      // ✅ Send push notification
+      await sendPushNotification(ctx, args.followingId, {
+        title: "New Follower",
+        body: `${currentUser.username} started following you`,
+        data: { type: "follow", senderId: currentUser._id },
+      });
     }
   },
 });
@@ -188,3 +204,31 @@ export const getFollowing = query({
     return following.filter(Boolean);
   },
 });
+
+// ✅ Helper function to send push notifications
+async function sendPushNotification(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  notification: { title: string; body: string; data?: any }
+) {
+  const user = await ctx.db.get(userId);
+  if (!user?.pushToken) return;
+
+  try {
+    await fetch("https://exp.host/--/api/v2/push/send", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        to: user.pushToken,
+        sound: "default",
+        title: notification.title,
+        body: notification.body,
+        data: notification.data,
+      }),
+    });
+  } catch (error) {
+    console.error("Failed to send push notification:", error);
+  }
+}

@@ -1,11 +1,12 @@
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import InitialLayout from "@/components/initialLayout";
 import ClerkAndConvexProvider from "@/providers/ClerkAndConvexProviders";
-import { SplashScreen } from "expo-router";
+import PushNotificationProvider from "@/providers/PushNotificationProvider";
 import { useFonts } from "expo-font";
-import { useCallback, useEffect } from "react";
 import * as NavigationBar from "expo-navigation-bar";
-import { Platform } from "react-native";
+import { SplashScreen } from "expo-router";
+import { useCallback, useEffect } from "react";
+import { KeyboardAvoidingView, Platform } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { StatusBar } from "expo-status-bar";
 
@@ -30,12 +31,22 @@ export default function RootLayout() {
 
   return (
     <ClerkAndConvexProvider>
-      <SafeAreaProvider>
-        <SafeAreaView style={{ flex: 1, backgroundColor: "#000" }} onLayout={onLayoutRootView}>
-          <InitialLayout />
-        </SafeAreaView>
-      </SafeAreaProvider>
-      <StatusBar style="light" />
+      <PushNotificationProvider>
+        <SafeAreaProvider>
+          {Platform.OS === "ios" ? (
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={0}>
+              <SafeAreaView style={{ flex: 1, backgroundColor: "#000" }} onLayout={onLayoutRootView}>
+                <InitialLayout />
+              </SafeAreaView>
+            </KeyboardAvoidingView>
+          ) : (
+            <SafeAreaView style={{ flex: 1, backgroundColor: "#000" }} onLayout={onLayoutRootView}>
+              <InitialLayout />
+            </SafeAreaView>
+          )}
+        </SafeAreaProvider>
+        <StatusBar style="light" />
+      </PushNotificationProvider>
     </ClerkAndConvexProvider>
   );
 }
