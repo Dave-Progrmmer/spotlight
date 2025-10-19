@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, memo, useCallback } from "react";
 import {
   View,
   Text,
@@ -19,6 +19,21 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useAuth } from "@clerk/clerk-expo";
 import { formatDistanceToNow } from "date-fns";
+
+// Memoized message component for better performance
+const MessageBubble = memo(({ item, isSent }: any) => (
+  <View
+    style={[
+      styles.messageContainer,
+      isSent ? styles.sentMessage : styles.receivedMessage,
+    ]}
+  >
+    <Text style={styles.messageText}>{item.content}</Text>
+    <Text style={styles.messageTime}>
+      {formatDistanceToNow(item.timestamp, { addSuffix: true })}
+    </Text>
+  </View>
+));
 
 export default function ChatDetail() {
   const params = useLocalSearchParams<{ id: string }>();
@@ -55,32 +70,45 @@ export default function ChatDetail() {
   // Mark messages as read when entering chat
   useEffect(() => {
     if (currentUser && otherUserId) {
-      markAsRead({ otherUserId });
+      markAsRead({ otherUserId }).catch(console.error);
     }
   }, [currentUser, otherUserId]);
 
   // Scroll to bottom when new messages arrive
   useEffect(() => {
     if (messages && messages.length > 0) {
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
       }, 100);
+      return () => clearTimeout(timer);
     }
   }, [messages?.length]);
 
-  const handleSend = async () => {
-    if (!message.trim()) return;
+  const handleSend = useCallback(async () => {
+    const trimmedMessage = message.trim();
+    if (!trimmedMessage) return;
+
+    // Optimistically clear input
+    setMessage("");
 
     try {
       await sendMsg({
         receiverId: otherUserId,
-        content: message.trim(),
+        content: trimmedMessage,
       });
-      setMessage("");
     } catch (error) {
       console.error("Error sending message:", error);
+      // Restore message on error
+      setMessage(trimmedMessage);
     }
-  };
+  }, [message, otherUserId, sendMsg]);
+
+  const renderMessage = useCallback(({ item }: any) => {
+    const isSent = item.senderId === currentUser?._id;
+    return <MessageBubble item={item} isSent={isSent} />;
+  }, [currentUser?._id]);
+
+  const keyExtractor = useCallback((item: any) => item._id, []);
 
   if (!messages || !otherUser || !currentUser) {
     return (
@@ -106,9 +134,12 @@ export default function ChatDetail() {
             source={otherUser.image}
             style={styles.headerAvatar}
             contentFit="cover"
+            cachePolicy="memory-disk"
           />
           <View>
-            <Text style={styles.headerName}>{otherUser.fullname}</Text>
+            <Text style={styles.headerName} numberOfLines={1}>
+              {otherUser.fullname}
+            </Text>
             <Text style={styles.headerUsername}>@{otherUser.username}</Text>
           </View>
         </View>
@@ -119,25 +150,15 @@ export default function ChatDetail() {
       <FlatList
         ref={flatListRef}
         data={messages}
-        keyExtractor={(item) => item._id}
-        renderItem={({ item }) => {
-          const isSent = item.senderId === currentUser._id;
-          return (
-            <View
-              style={[
-                styles.messageContainer,
-                isSent ? styles.sentMessage : styles.receivedMessage,
-              ]}
-            >
-              <Text style={styles.messageText}>{item.content}</Text>
-              <Text style={styles.messageTime}>
-                {formatDistanceToNow(item.timestamp, { addSuffix: true })}
-              </Text>
-            </View>
-          );
-        }}
+        keyExtractor={keyExtractor}
+        renderItem={renderMessage}
         contentContainerStyle={styles.messagesList}
         showsVerticalScrollIndicator={false}
+        removeClippedSubviews={true}
+        maxToRenderPerBatch={20}
+        updateCellsBatchingPeriod={50}
+        windowSize={10}
+        initialNumToRender={20}
       />
 
       {/* Input */}
@@ -194,6 +215,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+    flex: 1,
+    marginLeft: 12,
   },
   headerAvatar: {
     width: 36,
@@ -211,6 +234,7 @@ const styles = StyleSheet.create({
   },
   messagesList: {
     padding: 16,
+    paddingBottom: 8,
   },
   messageContainer: {
     maxWidth: "75%",

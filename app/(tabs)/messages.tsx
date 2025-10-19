@@ -14,6 +14,42 @@ import { COLORS } from "@/constants/theme";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { formatDistanceToNow } from "date-fns";
+import { memo, useMemo } from "react";
+
+// Memoized conversation item for better performance
+const ConversationItem = memo(({ item, onPress }: any) => (
+  <TouchableOpacity style={styles.userItem} onPress={onPress}>
+    <Image 
+      source={item.image} 
+      style={styles.avatar} 
+      contentFit="cover"
+      cachePolicy="memory-disk"
+      priority="high"
+    />
+    <View style={styles.userInfo}>
+      <View style={styles.userHeader}>
+        <Text style={styles.name} numberOfLines={1}>{item.fullname}</Text>
+        {item.lastMessageTime && (
+          <Text style={styles.time}>
+            {formatDistanceToNow(item.lastMessageTime, { addSuffix: false })}
+          </Text>
+        )}
+      </View>
+      <View style={styles.messagePreview}>
+        <Text style={styles.lastMessage} numberOfLines={1}>
+          {item.lastMessage || "Say hi! 👋"}
+        </Text>
+        {item.unreadCount > 0 && (
+          <View style={styles.unreadBadge}>
+            <Text style={styles.unreadCount}>
+              {item.unreadCount > 99 ? "99+" : item.unreadCount}
+            </Text>
+          </View>
+        )}
+      </View>
+    </View>
+  </TouchableOpacity>
+));
 
 export default function Messages() {
   const { userId } = useAuth();
@@ -28,6 +64,18 @@ export default function Messages() {
     api.messages.getConversations,
     convexUser?._id ? { userId: convexUser._id } : "skip"
   );
+
+  // Memoize filtered conversations for better performance
+  const sortedConversations = useMemo(() => {
+    if (!conversations) return [];
+    return [...conversations].sort((a, b) => 
+      (b.lastMessageTime || 0) - (a.lastMessageTime || 0)
+    );
+  }, [conversations]);
+
+  const handleConversationPress = (conversationId: string) => {
+    router.push(`/chat/${conversationId}`);
+  };
 
   if (!convexUser || conversations === undefined) {
     return (
@@ -61,36 +109,19 @@ export default function Messages() {
       </View>
 
       <FlatList
-        data={conversations}
+        data={sortedConversations}
         keyExtractor={(item) => item._id}
         renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.userItem}
-            onPress={() => router.push(`/chat/${item._id}`)}
-          >
-            <Image source={item.image} style={styles.avatar} contentFit="cover" />
-            <View style={styles.userInfo}>
-              <View style={styles.userHeader}>
-                <Text style={styles.name}>{item.fullname}</Text>
-                {item.lastMessageTime && (
-                  <Text style={styles.time}>
-                    {formatDistanceToNow(item.lastMessageTime, { addSuffix: false })}
-                  </Text>
-                )}
-              </View>
-              <View style={styles.messagePreview}>
-                <Text style={styles.lastMessage} numberOfLines={1}>
-                  {item.lastMessage || "Say hi! 👋"}
-                </Text>
-                {item.unreadCount > 0 && (
-                  <View style={styles.unreadBadge}>
-                    <Text style={styles.unreadCount}>{item.unreadCount}</Text>
-                  </View>
-                )}
-              </View>
-            </View>
-          </TouchableOpacity>
+          <ConversationItem 
+            item={item} 
+            onPress={() => handleConversationPress(item._id)}
+          />
         )}
+        removeClippedSubviews={true}
+        maxToRenderPerBatch={10}
+        updateCellsBatchingPeriod={50}
+        windowSize={10}
+        initialNumToRender={10}
       />
     </View>
   );
@@ -161,10 +192,12 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: 16,
     fontWeight: "600",
+    flex: 1,
   },
   time: {
     color: COLORS.grey,
     fontSize: 12,
+    marginLeft: 8,
   },
   messagePreview: {
     flexDirection: "row",
@@ -184,6 +217,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 6,
+    marginLeft: 8,
   },
   unreadCount: {
     color: COLORS.background,

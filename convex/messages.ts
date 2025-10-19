@@ -10,24 +10,31 @@ export const sendMessage = mutation({
   handler: async (ctx, args) => {
     const currentUser = await getAuthenticatedUser(ctx);
 
-    if (!args.content.trim()) {
+    const trimmedContent = args.content.trim();
+    if (!trimmedContent) {
       throw new Error("Message cannot be empty");
     }
 
-    await ctx.db.insert("messages", {
+    if (trimmedContent.length > 1000) {
+      throw new Error("Message too long");
+    }
+
+    const messageId = await ctx.db.insert("messages", {
       senderId: currentUser._id,
       receiverId: args.receiverId,
-      content: args.content.trim(),
+      content: trimmedContent,
       timestamp: Date.now(),
       read: false,
     });
 
-    // Create notification for new message
-    await ctx.db.insert("notifications", {
+    // Create notification for new message (non-blocking)
+    ctx.db.insert("notifications", {
       receiverId: args.receiverId,
       senderId: currentUser._id,
-      type: "message" as any, // You'll need to add this to your schema
-    });
+      type: "message" as any,
+    }).catch(console.error);
+
+    return messageId;
   },
 });
 
@@ -37,70 +44,85 @@ export const getMessages = query({
     otherUserId: v.id("users"),
   },
   handler: async (ctx, { userId, otherUserId }) => {
-    const messages = await ctx.db
-      .query("messages")
-      .withIndex("by_sender_receiver", (q) =>
-        q.eq("senderId", userId).eq("receiverId", otherUserId)
-      )
-      .collect();
+    // Fetch messages in both directions using parallel queries
+    const [sentMessages, receivedMessages] = await Promise.all([
+      ctx.db
+        .query("messages")
+        .withIndex("by_sender_receiver", (q) =>
+          q.eq("senderId", userId).eq("receiverId", otherUserId)
+        )
+        .collect(),
+      ctx.db
+        .query("messages")
+        .withIndex("by_sender_receiver", (q) =>
+          q.eq("senderId", otherUserId).eq("receiverId", userId)
+        )
+        .collect(),
+    ]);
 
-    const reverse = await ctx.db
-      .query("messages")
-      .withIndex("by_sender_receiver", (q) =>
-        q.eq("senderId", otherUserId).eq("receiverId", userId)
-      )
-      .collect();
-
-    return [...messages, ...reverse].sort((a, b) => a.timestamp - b.timestamp);
+    // Combine and sort by timestamp
+    return [...sentMessages, ...receivedMessages].sort(
+      (a, b) => a.timestamp - b.timestamp
+    );
   },
 });
 
 export const getConversations = query({
   args: { userId: v.id("users") },
   handler: async (ctx, { userId }) => {
-    const sent = await ctx.db
-      .query("messages")
-      .withIndex("by_sender_receiver", (q) => q.eq("senderId", userId))
-      .collect();
-
-    const received = await ctx.db
-      .query("messages")
-      .withIndex("by_receiver_sender", (q) => q.eq("receiverId", userId))
-      .collect();
+    // Fetch all messages involving the user in parallel
+    const [sent, received] = await Promise.all([
+      ctx.db
+        .query("messages")
+        .withIndex("by_sender_receiver", (q) => q.eq("senderId", userId))
+        .collect(),
+      ctx.db
+        .query("messages")
+        .withIndex("by_receiver_sender", (q) => q.eq("receiverId", userId))
+        .collect(),
+    ]);
 
     const all = [...sent, ...received];
-    const userIds = Array.from(
-      new Set(all.map((m) => (m.senderId === userId ? m.receiverId : m.senderId)))
+    
+    // Get unique conversation partner IDs
+    const userIdSet = new Set(
+      all.map((m) => (m.senderId === userId ? m.receiverId : m.senderId))
     );
 
-    const users = await Promise.all(
-      userIds.map(async (id) => {
-        const user = await ctx.db.get(id);
-        if (!user) return null;
+    // Fetch user details and conversation metadata in parallel
+    const conversationPromises = Array.from(userIdSet).map(async (id) => {
+      const user = await ctx.db.get(id);
+      if (!user) return null;
 
-        // Get last message with this user
-        const userMessages = all.filter(
-          (m) => m.senderId === id || m.receiverId === id
-        );
-        const lastMessage = userMessages.sort((a, b) => b.timestamp - a.timestamp)[0];
+      // Get messages with this user
+      const userMessages = all.filter(
+        (m) => m.senderId === id || m.receiverId === id
+      );
 
-        // Count unread messages
-        const unreadCount = received.filter(
-          (m) => m.senderId === id && !m.read
-        ).length;
+      // Get last message
+      const lastMessage = userMessages.reduce((latest, current) =>
+        current.timestamp > latest.timestamp ? current : latest
+      );
 
-        return {
-          ...user,
-          lastMessage: lastMessage?.content,
-          lastMessageTime: lastMessage?.timestamp,
-          unreadCount,
-        };
-      })
-    );
+      // Count unread messages from this user
+      const unreadCount = received.filter(
+        (m) => m.senderId === id && !m.read
+      ).length;
 
-    return users
-      .filter(Boolean)
-      .sort((a, b) => (b?.lastMessageTime || 0) - (a?.lastMessageTime || 0));
+      return {
+        ...user,
+        lastMessage: lastMessage?.content,
+        lastMessageTime: lastMessage?.timestamp,
+        unreadCount,
+      };
+    });
+
+    const conversations = await Promise.all(conversationPromises);
+
+    // Filter out null values and sort by last message time
+    return conversations
+      .filter((c): c is NonNullable<typeof c> => c !== null)
+      .sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0));
   },
 });
 
@@ -109,18 +131,37 @@ export const markAsRead = mutation({
   handler: async (ctx, { otherUserId }) => {
     const currentUser = await getAuthenticatedUser(ctx);
 
+    // Get all unread messages from the other user
     const unreadMessages = await ctx.db
       .query("messages")
       .withIndex("by_sender_receiver", (q) =>
         q.eq("senderId", otherUserId).eq("receiverId", currentUser._id)
       )
+      .filter((q) => q.eq(q.field("read"), false))
       .collect();
 
-    for (const message of unreadMessages) {
-      if (!message.read) {
-        await ctx.db.patch(message._id, { read: true });
-      }
-    }
+    // Mark all as read in parallel
+    await Promise.all(
+      unreadMessages.map((message) =>
+        ctx.db.patch(message._id, { read: true })
+      )
+    );
+
+    return unreadMessages.length;
   },
 });
 
+// New: Get unread message count for badge
+export const getUnreadCount = query({
+  handler: async (ctx) => {
+    const currentUser = await getAuthenticatedUser(ctx);
+
+    const unreadMessages = await ctx.db
+      .query("messages")
+      .withIndex("by_receiver", (q) => q.eq("receiverId", currentUser._id))
+      .filter((q) => q.eq(q.field("read"), false))
+      .collect();
+
+    return unreadMessages.length;
+  },
+});
