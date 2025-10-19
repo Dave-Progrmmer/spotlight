@@ -9,7 +9,6 @@
  */
 
 import type * as bookmarks from "../bookmarks.js";
-import type * as chat from "../chat.js";
 import type * as comments from "../comments.js";
 import type * as follows from "../follows.js";
 import type * as http from "../http.js";
@@ -34,7 +33,6 @@ import type {
  */
 declare const fullApi: ApiFromModules<{
   bookmarks: typeof bookmarks;
-  chat: typeof chat;
   comments: typeof comments;
   follows: typeof follows;
   http: typeof http;

@@ -7,7 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery } from "convex/react";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { View, Text, TouchableOpacity, ScrollView, Pressable, FlatList } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, FlatList } from "react-native";
 
 export default function UserProfileScreen() {
   const { id } = useLocalSearchParams();
@@ -67,14 +67,24 @@ export default function UserProfileScreen() {
           <Text style={styles.name}>{profile.fullname}</Text>
           {profile.bio && <Text style={styles.bio}>{profile.bio}</Text>}
 
-          <Pressable
-            style={[styles.followButton, isFollowing && styles.followingButton]}
-            onPress={() => toggleFollow({ followingId: id as Id<"users"> })}
-          >
-            <Text style={[styles.followButtonText, isFollowing && styles.followingButtonText]}>
-              {isFollowing ? "Following" : "Follow"}
-            </Text>
-          </Pressable>
+          {/* ACTION BUTTONS - UPDATED WITH MESSAGE BUTTON */}
+          <View style={styles.actionButtons}>
+            <TouchableOpacity
+              style={[styles.followButton, isFollowing && styles.followingButton]}
+              onPress={() => toggleFollow({ followingId: id as Id<"users"> })}
+            >
+              <Text style={[styles.followButtonText, isFollowing && styles.followingButtonText]}>
+                {isFollowing ? "Following" : "Follow"}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.messageButton}
+              onPress={() => router.push(`/chat/${id}`)}
+            >
+              <Ionicons name="chatbubble-outline" size={20} color={COLORS.white} />
+            </TouchableOpacity>
+          </View>
         </View>
 
         <View style={styles.postsGrid}>

@@ -43,12 +43,17 @@ export default defineSchema({
     .index("by_followerId", ["followerId"])
     .index("by_followingId", ["followingId"])
     .index("by_both", ["followerId", "followingId"]),
-  
 
+  // UPDATED: Added "message" to notification types
   notifications: defineTable({
     receiverId: v.id("users"),
     senderId: v.id("users"),
-    type: v.union(v.literal("like"), v.literal("comment"), v.literal("follow")),
+    type: v.union(
+      v.literal("like"),
+      v.literal("comment"),
+      v.literal("follow"),
+      v.literal("message") // ✅ ADDED THIS
+    ),
     postId: v.optional(v.id("posts")),
     commentId: v.optional(v.id("comments")),
   })
@@ -63,12 +68,15 @@ export default defineSchema({
     .index("by_post", ["postId"])
     .index("by_user_and_post", ["userId", "postId"]),
 
-    messages: defineTable({
-      senderId: v.id("users"),
-      receiverId: v.id("users"),
-      content: v.string(),
-      timestamp: v.number(),
-    })
-      .index("by_sender_receiver", ["senderId", "receiverId"])
-      .index("by_receiver_sender", ["receiverId", "senderId"]),
+  // UPDATED: Added read status for messages
+  messages: defineTable({
+    senderId: v.id("users"),
+    receiverId: v.id("users"),
+    content: v.string(),
+    timestamp: v.number(),
+    read: v.boolean(), // ✅ ADDED THIS
+  })
+    .index("by_sender_receiver", ["senderId", "receiverId"])
+    .index("by_receiver_sender", ["receiverId", "senderId"])
+    .index("by_receiver", ["receiverId"]), // ✅ ADDED THIS for unread queries
 });
