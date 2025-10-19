@@ -14,12 +14,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-
 import { Image } from "expo-image";
-
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
-
 import { api } from "@/convex/_generated/api";
 import { useMutation } from "convex/react";
 
@@ -51,17 +48,17 @@ export default function CreateScreen() {
     try {
       setIsSharing(true);
       console.log("Starting post creation...");
-      
-      // Add a small delay to ensure user sync is complete
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
+
+      // Delay to ensure Clerk user sync completes
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+
       console.log("Generating upload URL...");
       const uploadUrl = await generateUploadUrl();
       console.log("Upload URL generated:", uploadUrl);
 
       console.log("Uploading image...");
       const uploadResult = await FileSystem.uploadAsync(uploadUrl, selectedImage, {
-        httpMethod: "POST", 
+        httpMethod: "POST",
         mimeType: "image/jpeg",
       });
 
@@ -137,11 +134,12 @@ export default function CreateScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* MAIN SCROLL CONTENT */}
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           bounces={false}
           keyboardShouldPersistTaps="handled"
-          contentOffset={{ x: 0, y: 100 }}
+          showsVerticalScrollIndicator={false} // ✅ hides scroll bar
         >
           <View style={[styles.content, isSharing && styles.contentDisabled]}>
             {/* IMAGE SECTION */}

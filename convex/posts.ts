@@ -1,6 +1,7 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, MutationCtx, query } from "./_generated/server";
 import { getAuthenticatedUser } from "./users";
+import { Id } from "./_generated/dataModel";
 
 export const generateUploadUrl = mutation(async (ctx) => {
   await getAuthenticatedUser(ctx);
@@ -118,6 +119,13 @@ export const toggleLike = mutation({
           type: "like",
           postId: args.postId,
         });
+
+        // ✅ Send push notification
+        await sendPushNotification(ctx, post.userId, {
+          title: "New Like",
+          body: `${currentUser.username} liked your post`,
+          data: { type: "like", postId: args.postId, senderId: currentUser._id },
+        });
       }
       return true; // liked
     }
@@ -204,3 +212,31 @@ export const getPostsByUser = query({
     return posts;
   },
 });
+
+// ✅ Helper function to send push notifications
+async function sendPushNotification(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  notification: { title: string; body: string; data?: any }
+) {
+  const user = await ctx.db.get(userId);
+  if (!user?.pushToken) return;
+
+  try {
+    await fetch("https://exp.host/--/api/v2/push/send", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        to: user.pushToken,
+        sound: "default",
+        title: notification.title,
+        body: notification.body,
+        data: notification.data,
+      }),
+    });
+  } catch (error) {
+    console.error("Failed to send push notification:", error);
+  }
+}

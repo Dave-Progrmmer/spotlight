@@ -1,26 +1,25 @@
-import { useState, useRef, useEffect, memo, useCallback } from "react";
+import { COLORS } from "@/constants/theme";
+import { api } from "@/convex/_generated/api";
+import { Id } from "@/convex/_generated/dataModel";
+import { useAuth } from "@clerk/clerk-expo";
+import { Ionicons } from "@expo/vector-icons";
+import { useMutation, useQuery } from "convex/react";
+import { formatDistanceToNow } from "date-fns";
+import { Image } from "expo-image";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
+  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
-  ActivityIndicator,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMutation, useQuery } from "convex/react";
-import { api } from "@/convex/_generated/api";
-import { Id } from "@/convex/_generated/dataModel";
-import { COLORS } from "@/constants/theme";
-import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
-import { useAuth } from "@clerk/clerk-expo";
-import { formatDistanceToNow } from "date-fns";
 
-// Memoized message component for better performance
 const MessageBubble = memo(({ item, isSent }: any) => (
   <View
     style={[
@@ -52,10 +51,7 @@ export default function ChatDetail() {
   const messages = useQuery(
     api.messages.getMessages,
     currentUser && otherUserId
-      ? {
-          userId: currentUser._id,
-          otherUserId: otherUserId,
-        }
+      ? { userId: currentUser._id, otherUserId }
       : "skip"
   );
 
@@ -67,14 +63,12 @@ export default function ChatDetail() {
   const sendMsg = useMutation(api.messages.sendMessage);
   const markAsRead = useMutation(api.messages.markAsRead);
 
-  // Mark messages as read when entering chat
   useEffect(() => {
     if (currentUser && otherUserId) {
       markAsRead({ otherUserId }).catch(console.error);
     }
   }, [currentUser, otherUserId]);
 
-  // Scroll to bottom when new messages arrive
   useEffect(() => {
     if (messages && messages.length > 0) {
       const timer = setTimeout(() => {
@@ -88,7 +82,6 @@ export default function ChatDetail() {
     const trimmedMessage = message.trim();
     if (!trimmedMessage) return;
 
-    // Optimistically clear input
     setMessage("");
 
     try {
@@ -98,15 +91,17 @@ export default function ChatDetail() {
       });
     } catch (error) {
       console.error("Error sending message:", error);
-      // Restore message on error
       setMessage(trimmedMessage);
     }
   }, [message, otherUserId, sendMsg]);
 
-  const renderMessage = useCallback(({ item }: any) => {
-    const isSent = item.senderId === currentUser?._id;
-    return <MessageBubble item={item} isSent={isSent} />;
-  }, [currentUser?._id]);
+  const renderMessage = useCallback(
+    ({ item }: any) => {
+      const isSent = item.senderId === currentUser?._id;
+      return <MessageBubble item={item} isSent={isSent} />;
+    },
+    [currentUser?._id]
+  );
 
   const keyExtractor = useCallback((item: any) => item._id, []);
 
@@ -119,16 +114,18 @@ export default function ChatDetail() {
   }
 
   return (
+    Platform.OS === "ios" ? (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+      behavior="padding"
+      keyboardVerticalOffset={90}
     >
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color={COLORS.white} />
         </TouchableOpacity>
+
         <View style={styles.headerInfo}>
           <Image
             source={otherUser.image}
@@ -154,14 +151,15 @@ export default function ChatDetail() {
         renderItem={renderMessage}
         contentContainerStyle={styles.messagesList}
         showsVerticalScrollIndicator={false}
-        removeClippedSubviews={true}
+        removeClippedSubviews
+        keyboardShouldPersistTaps="handled"
         maxToRenderPerBatch={20}
         updateCellsBatchingPeriod={50}
         windowSize={10}
         initialNumToRender={20}
       />
 
-      {/* Input */}
+      {/* Input Container */}
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.input}
@@ -188,6 +186,78 @@ export default function ChatDetail() {
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
+    ) : (
+      <View style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()}>
+          <Ionicons name="arrow-back" size={24} color={COLORS.white} />
+        </TouchableOpacity>
+
+        <View style={styles.headerInfo}>
+          <Image
+            source={otherUser.image}
+            style={styles.headerAvatar}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+          />
+          <View>
+            <Text style={styles.headerName} numberOfLines={1}>
+              {otherUser.fullname}
+            </Text>
+            <Text style={styles.headerUsername}>@{otherUser.username}</Text>
+          </View>
+        </View>
+        <View style={{ width: 24 }} />
+      </View>
+
+      {/* Messages List */}
+      <FlatList
+        ref={flatListRef}
+        data={messages}
+        keyExtractor={keyExtractor}
+        renderItem={renderMessage}
+        contentContainerStyle={styles.messagesList}
+        showsVerticalScrollIndicator={false}
+        removeClippedSubviews
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        maxToRenderPerBatch={20}
+        updateCellsBatchingPeriod={50}
+        windowSize={10}
+        initialNumToRender={20}
+      />
+
+      {/* Input Container */}
+      <View style={styles.inputContainer}>
+        <TextInput
+          style={styles.input}
+          value={message}
+          onChangeText={setMessage}
+          placeholder="Type a message..."
+          placeholderTextColor={COLORS.grey}
+          multiline
+          maxLength={1000}
+          blurOnSubmit
+          returnKeyType="send"
+        />
+        <TouchableOpacity
+          onPress={handleSend}
+          disabled={!message.trim()}
+          style={[
+            styles.sendButton,
+            !message.trim() && styles.sendButtonDisabled,
+          ]}
+        >
+          <Ionicons
+            name="send"
+            size={20}
+            color={message.trim() ? COLORS.primary : COLORS.grey}
+          />
+        </TouchableOpacity>
+      </View>
+    </View>
+    )
   );
 }
 
@@ -267,6 +337,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderTopWidth: 0.5,
     borderTopColor: COLORS.surface,
+    backgroundColor: COLORS.background, // ✅ Explicit background color added
     gap: 8,
   },
   input: {

@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, MutationCtx, query } from "./_generated/server";
 import { getAuthenticatedUser } from "./users";
+import { Id } from "./_generated/dataModel";
 
 export const addComment = mutation({
   args: {
@@ -30,6 +31,13 @@ export const addComment = mutation({
         type: "comment",
         postId: args.postId,
         commentId,
+      });
+
+      // ✅ Send push notification
+      await sendPushNotification(ctx, post.userId, {
+        title: "New Comment",
+        body: `${currentUser.username} commented: "${args.content.substring(0, 50)}${args.content.length > 50 ? '...' : ''}"`,
+        data: { type: "comment", postId: args.postId, senderId: currentUser._id },
       });
     }
 
@@ -61,3 +69,31 @@ export const getComments = query({
     return commentsWithInfo;
   },
 });
+
+// ✅ Helper function to send push notifications
+async function sendPushNotification(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  notification: { title: string; body: string; data?: any }
+) {
+  const user = await ctx.db.get(userId);
+  if (!user?.pushToken) return;
+
+  try {
+    await fetch("https://exp.host/--/api/v2/push/send", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        to: user.pushToken,
+        sound: "default",
+        title: notification.title,
+        body: notification.body,
+        data: notification.data,
+      }),
+    });
+  } catch (error) {
+    console.error("Failed to send push notification:", error);
+  }
+}

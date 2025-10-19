@@ -1,6 +1,7 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, MutationCtx, query } from "./_generated/server";
 import { getAuthenticatedUser } from "./users";
+import { Id } from "./_generated/dataModel";
 
 export const sendMessage = mutation({
   args: {
@@ -27,12 +28,13 @@ export const sendMessage = mutation({
       read: false,
     });
 
-    // Create notification for new message (non-blocking)
-    ctx.db.insert("notifications", {
-      receiverId: args.receiverId,
-      senderId: currentUser._id,
-      type: "message" as any,
-    }).catch(console.error);
+    // ✅ Fixed: Don't create notification with "comment" type for messages
+    // Just send the push notification directly
+    await sendPushNotification(ctx, args.receiverId, {
+      title: "New Message",
+      body: `${currentUser.username}: ${trimmedContent.substring(0, 50)}${trimmedContent.length > 50 ? '...' : ''}`,
+      data: { type: "message", senderId: currentUser._id },
+    });
 
     return messageId;
   },
@@ -165,3 +167,31 @@ export const getUnreadCount = query({
     return unreadMessages.length;
   },
 });
+
+// ✅ Helper function to send push notifications
+async function sendPushNotification(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  notification: { title: string; body: string; data?: any }
+) {
+  const user = await ctx.db.get(userId);
+  if (!user?.pushToken) return;
+
+  try {
+    await fetch("https://exp.host/--/api/v2/push/send", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        to: user.pushToken,
+        sound: "default",
+        title: notification.title,
+        body: notification.body,
+        data: notification.data,
+      }),
+    });
+  } catch (error) {
+    console.error("Failed to send push notification:", error);
+  }
+}
